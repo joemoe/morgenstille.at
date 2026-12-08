@@ -109,7 +109,7 @@ function arrowSpot(o,ex,gy){
 const TURN={tiefe:'In die Tiefe',gerade:'Geradeaus',vorne:'Nach vorne',zurueck:'Zurück'};
 function mkScene(a,b,x0,yoff){
   const type=edgeType(a,b),seed=(a*7+b*13)%17+1;
-  const sc={a,b,type,seed,x0,yoff,len:LEN[type],up:h(seed*3.3)>.4?1:-1,w:NODES[b].x>=NODES[a].x?1:-1,opts:options(a,b)};
+  const sc={a,b,type,seed,x0,yoff,len:LEN[type],up:h(seed*3.3)>.4?1:-1,w:NODES[b].x>=NODES[a].x?1:-1,opts:options(a,b),mood:Math.random()<.5?'sit':'tanz'};
   sc.b0=terr0(sc,0);return sc;
 }
 // ---------- terrain ----------
@@ -131,7 +131,7 @@ const midY=(sc,x)=>-110+Math.sin(x*.006+1+sc.seed*.7)*22+Math.sin(x*.0023+sc.see
 
 // ---------- walker ----------
 const L=92,ARM=50;
-const st={x:0,v:0,hy:0,feet:[],hands:[0,0],prints:[],cam:0,camY:0,phase:'walk',dance:0,danceT:0,sc:null,flat:null,kul:null,prev:null,quote:null,chooseT:0};
+const st={x:0,v:0,hy:0,feet:[],hands:[0,0],prints:[],cam:0,camY:0,phase:'walk',dance:0,danceT:0,sit:0,sitT:0,sc:null,flat:null,kul:null,prev:null,quote:null,chooseT:0};
 {const e=EDGES[Math.floor(Math.random()*EDGES.length)],f=Math.random()<.5;st.sc=mkScene(f?e[0]:e[1],f?e[1]:e[0],0,0);}
 visitedN.add(st.sc.a);
 const gnd=x=>st.flat!=null?st.flat:walkY(st.sc,x);
@@ -159,7 +159,10 @@ function update(dt){
   for(let i=0;i<2;i++){const f=st.feet[1-i];st.hands[i]+=(-(f.x-st.x)*w*.42-st.hands[i])*Math.min(1,dt*7);}
   st.co+=((w>0?.4:.6)-st.co)*Math.min(1,dt*1.5);st.cam+=(st.x-st.cam)*Math.min(1,dt*3);st.camY+=(gnd(st.x)-st.camY)*Math.min(1,dt*2.5);
   // tanzen, solange er am Ort steht
-  st.dance+=((st.phase==='choose'&&st.chooseT>.9?1:0)-st.dance)*Math.min(1,dt*(st.phase==='choose'?2:5));
+  const here=st.phase==='choose';
+  st.sit+=((here&&st.chooseT>.5&&st.sc.mood==='sit'?1:0)-st.sit)*Math.min(1,dt*(here?1.4:3.5));
+  if(st.sit>.01)st.sitT+=dt;else st.sitT=0;
+  st.dance+=((here&&st.chooseT>.9&&st.sc.mood!=='sit'?1:0)-st.dance)*Math.min(1,dt*(st.phase==='choose'?2:5));
   if(st.dance>.01)st.danceT+=dt;else st.danceT=0;
   // phases
   if(st.phase==='walk'&&(endX()-st.x)*w<150)st.phase='arrive';
@@ -356,14 +359,33 @@ function hand(x,y,an,side){
   ctx.lineWidth=.7;for(let q=-4;q<=4;q+=2.4){ctx.beginPath();ctx.moveTo(2.5,q);ctx.lineTo(6,q+2.5);ctx.stroke();}
   ctx.restore();ctx.strokeStyle=INK;ctx.fillStyle=INK;
 }
+// ---------- Stein zum Sitzen ----------
+const STONE_H=34;
+function stoneOf(sc){if(sc.mood!=='sit')return null;if(!sc.stone){const x=sc.x0+sc.w*sc.len-sc.w*16;sc.stone={x,y:gnd(x)};}return sc.stone;}
+function drawStone(sc){
+  const S=stoneOf(sc);if(!S)return;const x=S.x,y=S.y+3,sd=sc.seed;
+  ctx.beginPath();ctx.moveTo(x-28,y);
+  ctx.bezierCurveTo(x-31,y-14-h(sd)*4,x-20,y-STONE_H-3,x-4,y-STONE_H-1);
+  ctx.bezierCurveTo(x+12,y-STONE_H+1-h(sd+1)*4,x+27,y-24,x+29,y-8);
+  ctx.quadraticCurveTo(x+30,y,x+24,y);ctx.closePath();
+  ctx.fillStyle=BG;ctx.fill();ctx.lineWidth=2;ctx.strokeStyle=INK;ctx.stroke();
+  ctx.save();ctx.clip();ctx.lineWidth=.8;for(let i=0;i<9;i++){const xx=x+6+i*3.4;ctx.beginPath();ctx.moveTo(xx,y-STONE_H);ctx.lineTo(xx+12,y);ctx.stroke();}ctx.restore();
+  ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(x-14,y-STONE_H+9);ctx.quadraticCurveTo(x-8,y-STONE_H+6,x-2,y-STONE_H+8);ctx.stroke();
+  for(const gx of[-31,-25,27,32]){ctx.beginPath();ctx.moveTo(x+gx,y);ctx.lineTo(x+gx-2,y-7);ctx.moveTo(x+gx,y);ctx.lineTo(x+gx+2,y-6);ctx.stroke();}
+  ctx.fillStyle=INK;
+}
 function drawWalker(){
-  const d=st.dance,bt=st.danceT*Math.PI*2*.95,px=st.x;
-  const hx=st.x+d*Math.sin(bt)*5,hy=st.hy+d*(2+Math.abs(Math.sin(bt))*7),lean=.05+st.v/1400+d*Math.sin(bt)*.15,legW=2.6,w=st.sc.w;
+  const d=st.dance,bt=st.danceT*Math.PI*2*.95,px=st.x,w=st.sc.w,S=stoneOf(st.sc),se=S?ease(Math.min(1,st.sit)):0;
+  const sxL=S?px+(S.x-px)*w:px,sy=S?S.y+3-STONE_H:0,breath=Math.sin(st.sitT*1.7)*1.2;
+  const hx=lerp(st.x+d*Math.sin(bt)*5,sxL+5,se),hy=lerp(st.hy+d*(2+Math.abs(Math.sin(bt))*7),sy-1+breath,se),lean=.05+st.v/1400+d*Math.sin(bt)*.15+se*(.2+breath*.01),legW=2.6;
   ctx.save();ctx.translate(px,0);ctx.scale(w,1);ctx.translate(-px,0);
-  const loc=(f,i)=>{const up=d*Math.max(0,Math.sin(bt+(i?0:Math.PI)))*8;return{x:px+(f.x-px)*w,y:f.y-up,ox:px+(f.ox-px)*w,oy:f.oy-up,t:f.t};},F=st.feet.map(loc);
+  const loc=(f,i)=>{const up=d*Math.max(0,Math.sin(bt+(i?0:Math.PI)))*8,x=lerp(px+(f.x-px)*w,sxL+40+(i?-7:7),se),dx=x-(px+(f.x-px)*w);return{x,y:f.y-up,ox:px+(f.ox-px)*w+dx,oy:f.oy-up,t:f.t};},F=st.feet.map(loc);
   const order=[[F[1],-1.5],[F[0],1.5]];
   const sa=Math.sin(lean),ca=Math.cos(lean),sh=[hx-52*-sa,hy-52*ca];
-  const arm=i=>{const u=Math.max(0,Math.sin(bt+(i?Math.PI:0)+1.2)),tx=lerp(st.hands[i],(i?-1:1)*(24+u*8),d),ty=lerp(ARM*.86,ARM*(.35-u),d);const pts=legPts(sh[0],sh[1],sh[0]+tx,sh[1]+ty,ARM,-1,14);ctx.lineWidth=2;poly(pts);const e=pts[pts.length-1],q=pts[pts.length-3];hand(e[0],e[1],Math.atan2(e[1]-q[1],e[0]-q[0]),i);};
+  const chin=[hx+7*ca+41*sa,hy+7*sa-41*ca];
+  const arm=i=>{const u=Math.max(0,Math.sin(bt+(i?Math.PI:0)+1.2));let tx=lerp(st.hands[i],(i?-1:1)*(24+u*8),d),ty=lerp(ARM*.86,ARM*(.35-u),d);
+    if(se>0){const [stx,sty]=i?[22,38]:[chin[0]-sh[0],chin[1]+4-sh[1]];tx=lerp(tx,stx,se);ty=lerp(ty,sty,se);}
+    const pts=legPts(sh[0],sh[1],sh[0]+tx,sh[1]+ty,ARM,!i&&se>.5?1:-1,14);ctx.lineWidth=2;poly(pts);const e=pts[pts.length-1],q=pts[pts.length-3];let an=Math.atan2(e[1]-q[1],e[0]-q[0]);if(!i&&se>0)an=lerp(an,-1.45,se);hand(e[0],e[1],an,i);};
   arm(1); // hintere Hand zuerst, damit sie hinter den Beinen liegt
   if(P.filled){for(const[f,o]of order){for(const pl of legLines(f,hx+o,hy)){stripPath(pl,17,7,28);fillShape(o<0);}ctx.beginPath();ctx.ellipse(f.x+4,f.y-3,8,3.6,0,0,7);fillShape(false);}}
   else{for(const[f,o]of order){ctx.lineWidth=legW;for(const pl of legLines(f,hx+o,hy))poly(pl);}for(const f of F){ctx.lineWidth=legW;ctx.beginPath();ctx.moveTo(f.x,f.y-1);ctx.lineTo(f.x+6,f.y-1);ctx.stroke();}}
@@ -432,6 +454,7 @@ function render(){
   drawQuote();
   ctx.setTransform(dpr*k,0,0,dpr*k,0,hz*dpr);ctx.save();ctx.translate(-camX,-camY);
   ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle=INK;ctx.fillStyle=INK;
+  if(st.prev)drawStone(st.prev.sc);drawStone(st.sc);
   if(P.prints&&st.flat==null){ctx.lineWidth=1.6;for(const p of st.prints){ctx.beginPath();ctx.moveTo(p.x-3.5,p.y+5);ctx.lineTo(p.x+3.5,p.y+5);ctx.stroke();}}
   drawWalker();ctx.restore();
   if(!snap)arrows(camX,camY);
