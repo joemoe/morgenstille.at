@@ -35,7 +35,6 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 canvas.hot{cursor:pointer}
 header{position:fixed;top:max(16px,2.4vw);left:max(16px,2.4vw);pointer-events:none}
 h1{font:italic 400 clamp(30px,4.4vw,48px)/1.05 "Instrument Serif",Georgia,serif;margin:0}
-header p{margin:4px 0 0;font-size:14px}
 .choice{position:fixed;left:0;top:0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);display:none;flex-direction:column;align-items:center;gap:8px;width:min(640px,calc(100% - 32px))}
 .choice.on{display:flex}
 .choice .q{font:italic 22px/1.1 "Instrument Serif",Georgia,serif;background:#fff;padding:0 8px}
@@ -44,12 +43,19 @@ header p{margin:4px 0 0;font-size:14px}
 .opts button small{display:block;font-size:13px}
 .opts button:hover{background:#000;color:#fff}
 button:focus-visible{outline:2px solid #000;outline-offset:3px}
+.share{position:fixed;right:max(16px,2.4vw);bottom:max(16px,2.4vw);font:inherit;font-size:14px;font-weight:600;background:#fff;color:#000;border:1.5px solid #000;min-height:40px;padding:0 14px;cursor:pointer}
+@media(hover:hover){.share:hover{background:#000;color:#fff}}
+.share[disabled]{opacity:.5;cursor:wait}
+.toast{position:fixed;right:max(16px,2.4vw);bottom:calc(max(16px,2.4vw) + 50px);background:#fff;border:1.5px solid #000;padding:6px 12px;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none}
+.toast.on{opacity:1}
 @media(max-width:600px){.choice{bottom:68px}.opts button{font-size:14px;padding:4px 10px}}
 </style>
 </head>
 <body>
 <canvas id="c" aria-label="Ein Wanderer mit großem Hut geht durch ein Netz von Wegen. An jedem Ort steht ein Zitat am Himmel."></canvas>
-<header><h1>morgenstille</h1><p>Prototyp: Wegenetz und Zitate</p></header>
+<header><h1>morgenstille</h1></header>
+<button class="share" id="share" type="button" aria-label="Diesen Moment als Bild teilen">Teilen</button>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="choice" id="choice" role="group" aria-label="Wegwahl"><div class="q" id="cq">Wohin?</div><div class="opts" id="opts"></div></div>
 <script>
 {
@@ -428,10 +434,37 @@ function render(){
   ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle=INK;ctx.fillStyle=INK;
   if(P.prints&&st.flat==null){ctx.lineWidth=1.6;for(const p of st.prints){ctx.beginPath();ctx.moveTo(p.x-3.5,p.y+5);ctx.lineTo(p.x+3.5,p.y+5);ctx.stroke();}}
   drawWalker();ctx.restore();
-  arrows(camX,camY);
-  foreground(st.sc,camX,camY);
-  minimap();
+  if(!snap)arrows(camX,camY);
+  if(!snap)foreground(st.sc,camX,camY);
+  if(!snap)minimap();
 }
+
+// ---------- teilen: Bild vom aktuellen Moment ----------
+let snap=false;
+function makeShot(){
+  snap=true;render();snap=false; // ein Bild ohne Pfeile, Karte und Baumstämme im Vordergrund
+  const s=Math.min(1,1600/Math.max(cv.width,cv.height)),w=Math.round(cv.width*s),h=Math.round(cv.height*s),band=Math.round(Math.max(72,Math.min(w,h)*.11));
+  const c=document.createElement('canvas');c.width=w;c.height=h+band;const g=c.getContext('2d');
+  g.fillStyle=BG;g.fillRect(0,0,c.width,c.height);g.drawImage(cv,0,0,w,h);
+  g.fillStyle=INK;g.fillRect(0,h,w,Math.max(1.5,band*.025));
+  const pad=band*.4,mid=h+band*.56;g.textBaseline='middle';
+  g.font=`italic 400 ${Math.round(band*.46)}px "Instrument Serif",Georgia,serif`;g.textAlign='left';g.fillText('morgenstille',pad,mid);
+  g.font=`400 ${Math.round(band*.22)}px "Instrument Sans",system-ui,sans-serif`;g.textAlign='right';
+  const place=st.phase==='choose'?NODES[st.sc.b].n+'  ·  ':'';g.fillText(place+'morgenstille.at',w-pad,mid);
+  return new Promise(r=>c.toBlob(r,'image/png'));
+}
+const toast=t=>{const el=document.getElementById('toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('on'),2600);};
+document.getElementById('share').addEventListener('click',async e=>{
+  const btn=e.currentTarget;btn.disabled=true;
+  try{
+    const blob=await makeShot(),file=new File([blob],'morgenstille.png',{type:'image/png'});
+    const data={files:[file],title:'morgenstille',text:'Ein Spaziergang durch die morgenstille.',url:'https://morgenstille.at/'};
+    if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share(data);}catch(err){if(err.name!=='AbortError')throw err;}}
+    else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='morgenstille.png';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+      try{await navigator.clipboard.writeText('https://morgenstille.at/');toast('Bild gespeichert, Link kopiert');}catch{toast('Bild gespeichert');}}
+  }catch(err){toast('Teilen hat nicht geklappt');}
+  finally{btn.disabled=false;}
+});
 
 let last=performance.now();
 function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;update(dt);render();requestAnimationFrame(frame);}
