@@ -4,6 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>morgenstille</title>
+<meta name="description" content="Ein Wanderer mit großem Hut geht durch ein Netz aus Wegen. An jedem Ort wartet ein Gedanke.">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="canonical" href="https://morgenstille.at/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://morgenstille.at/">
+<meta property="og:title" content="morgenstille">
+<meta property="og:description" content="Ein Wanderer mit großem Hut geht durch ein Netz aus Wegen. An jedem Ort wartet ein Gedanke.">
+<meta property="og:image" content="https://morgenstille.at/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Schwarz-weiße Zeichnung: ein Wanderer mit Zylinder geht über sanfte Hügel, oben rechts eine Karte mit Wegen.">
+<meta property="og:locale" content="de_AT">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -28,23 +43,7 @@ header p{margin:4px 0 0;font-size:14px}
 .opts button{font:inherit;font-size:15px;background:#fff;color:#000;border:1.5px solid #000;min-height:44px;padding:4px 14px;cursor:pointer;text-align:left;line-height:1.2}
 .opts button small{display:block;font-size:13px}
 .opts button:hover{background:#000;color:#fff}
-button:focus-visible,input:focus-visible{outline:2px solid #000;outline-offset:3px}
-.gear{position:fixed;right:max(16px,2.4vw);bottom:max(16px,2.4vw);font:inherit;font-size:14px;font-weight:600;background:#fff;border:1.5px solid #000;min-height:40px;padding:0 12px;cursor:pointer;color:#000}
-.bar{position:fixed;right:max(16px,2.4vw);bottom:calc(max(16px,2.4vw) + 52px);display:none;flex-direction:column;gap:6px;padding:12px;background:#fff;border:1.5px solid #000;width:min(300px,calc(100% - 32px))}
-.bar.on{display:flex}
-.row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:36px}
-.lab{font-size:13px;font-weight:600}
-.seg{display:flex;border:1.5px solid #000}
-.seg button{font:inherit;font-size:14px;background:#fff;color:#000;border:0;padding:0 10px;min-height:34px;cursor:pointer}
-.seg button+button{border-left:1.5px solid #000}
-.seg button[aria-pressed=true]{background:#000;color:#fff}
-input[type=range]{-webkit-appearance:none;appearance:none;width:140px;height:34px;background:transparent;cursor:pointer}
-input[type=range]::-webkit-slider-runnable-track{height:2px;background:#000}
-input[type=range]::-moz-range-track{height:2px;background:#000}
-input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#fff;border:2px solid #000;margin-top:-7px}
-input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;background:#fff;border:2px solid #000}
-label.chk{display:flex;align-items:center;gap:8px;font-size:14px;min-height:34px;cursor:pointer}
-label.chk input{accent-color:#000;width:18px;height:18px}
+button:focus-visible{outline:2px solid #000;outline-offset:3px}
 @media(max-width:600px){.choice{bottom:68px}.opts button{font-size:14px;padding:4px 10px}}
 </style>
 </head>
@@ -126,7 +125,7 @@ const midY=(sc,x)=>-110+Math.sin(x*.006+1+sc.seed*.7)*22+Math.sin(x*.0023+sc.see
 
 // ---------- walker ----------
 const L=92,ARM=50;
-const st={x:0,v:0,hy:0,feet:[],hands:[0,0],prints:[],cam:0,camY:0,phase:'walk',sc:null,flat:null,kul:null,prev:null,quote:null,chooseT:0};
+const st={x:0,v:0,hy:0,feet:[],hands:[0,0],prints:[],cam:0,camY:0,phase:'walk',dance:0,danceT:0,sc:null,flat:null,kul:null,prev:null,quote:null,chooseT:0};
 {const e=EDGES[Math.floor(Math.random()*EDGES.length)],f=Math.random()<.5;st.sc=mkScene(f?e[0]:e[1],f?e[1]:e[0],0,0);}
 visitedN.add(st.sc.a);
 const gnd=x=>st.flat!=null?st.flat:walkY(st.sc,x);
@@ -153,6 +152,9 @@ function update(dt){
   st.hy+=(target-st.hy)*Math.min(1,dt*9);
   for(let i=0;i<2;i++){const f=st.feet[1-i];st.hands[i]+=(-(f.x-st.x)*w*.42-st.hands[i])*Math.min(1,dt*7);}
   st.co+=((w>0?.4:.6)-st.co)*Math.min(1,dt*1.5);st.cam+=(st.x-st.cam)*Math.min(1,dt*3);st.camY+=(gnd(st.x)-st.camY)*Math.min(1,dt*2.5);
+  // tanzen, solange er am Ort steht
+  st.dance+=((st.phase==='choose'&&st.chooseT>.9?1:0)-st.dance)*Math.min(1,dt*(st.phase==='choose'?2:5));
+  if(st.dance>.01)st.danceT+=dt;else st.danceT=0;
   // phases
   if(st.phase==='walk'&&(endX()-st.x)*w<150)st.phase='arrive';
   if(st.phase==='arrive'&&st.v<4&&spread<18&&fa.t>=1&&fb.t>=1)arrive();
@@ -349,26 +351,27 @@ function hand(x,y,an,side){
   ctx.restore();ctx.strokeStyle=INK;ctx.fillStyle=INK;
 }
 function drawWalker(){
-  const hx=st.x,hy=st.hy,lean=.05+st.v/1400,legW=2.6,w=st.sc.w;
-  ctx.save();ctx.translate(hx,0);ctx.scale(w,1);ctx.translate(-hx,0);
-  const loc=f=>({x:hx+(f.x-hx)*w,y:f.y,ox:hx+(f.ox-hx)*w,oy:f.oy,t:f.t}),F=st.feet.map(loc);
+  const d=st.dance,bt=st.danceT*Math.PI*2*.95,px=st.x;
+  const hx=st.x+d*Math.sin(bt)*5,hy=st.hy+d*(2+Math.abs(Math.sin(bt))*7),lean=.05+st.v/1400+d*Math.sin(bt)*.15,legW=2.6,w=st.sc.w;
+  ctx.save();ctx.translate(px,0);ctx.scale(w,1);ctx.translate(-px,0);
+  const loc=(f,i)=>{const up=d*Math.max(0,Math.sin(bt+(i?0:Math.PI)))*8;return{x:px+(f.x-px)*w,y:f.y-up,ox:px+(f.ox-px)*w,oy:f.oy-up,t:f.t};},F=st.feet.map(loc);
   const order=[[F[1],-1.5],[F[0],1.5]];
+  const sa=Math.sin(lean),ca=Math.cos(lean),sh=[hx-52*-sa,hy-52*ca];
+  const arm=i=>{const u=Math.max(0,Math.sin(bt+(i?Math.PI:0)+1.2)),tx=lerp(st.hands[i],(i?-1:1)*(24+u*8),d),ty=lerp(ARM*.86,ARM*(.35-u),d);const pts=legPts(sh[0],sh[1],sh[0]+tx,sh[1]+ty,ARM,-1,14);ctx.lineWidth=2;poly(pts);const e=pts[pts.length-1],q=pts[pts.length-3];hand(e[0],e[1],Math.atan2(e[1]-q[1],e[0]-q[0]),i);};
+  arm(1); // hintere Hand zuerst, damit sie hinter den Beinen liegt
   if(P.filled){for(const[f,o]of order){for(const pl of legLines(f,hx+o,hy)){stripPath(pl,17,7,28);fillShape(o<0);}ctx.beginPath();ctx.ellipse(f.x+4,f.y-3,8,3.6,0,0,7);fillShape(false);}}
   else{for(const[f,o]of order){ctx.lineWidth=legW;for(const pl of legLines(f,hx+o,hy))poly(pl);}for(const f of F){ctx.lineWidth=legW;ctx.beginPath();ctx.moveTo(f.x,f.y-1);ctx.lineTo(f.x+6,f.y-1);ctx.stroke();}}
-  const sa=Math.sin(lean),ca=Math.cos(lean),sh=[hx-52*-sa,hy-52*ca];
-  const arm=i=>{const pts=legPts(sh[0],sh[1],sh[0]+st.hands[i],sh[1]+ARM*.86,ARM,-1,14);ctx.lineWidth=2;poly(pts);const e=pts[pts.length-1],q=pts[pts.length-3];hand(e[0],e[1],Math.atan2(e[1]-q[1],e[0]-q[0]),i);};
-  arm(1);
   ctx.save();ctx.translate(hx,hy);ctx.rotate(lean);
   ctx.beginPath();ctx.moveTo(-12,6);ctx.bezierCurveTo(-13,-20,-10,-46,-6,-56);ctx.quadraticCurveTo(0,-60,6,-56);ctx.bezierCurveTo(10,-46,12,-20,11,6);ctx.quadraticCurveTo(0,9,-12,6);ctx.closePath();
   ctx.fillStyle=BG;ctx.fill();ctx.lineWidth=2;ctx.stroke();
   ctx.save();ctx.clip();ctx.lineWidth=.8;for(let x=-14;x<14;x+=3.2){ctx.beginPath();ctx.moveTo(x+6,-30);ctx.lineTo(x-4,8);ctx.stroke();}ctx.restore();
-  const tm=performance.now()/1000,wv=.6+st.v/70;ctx.fillStyle=INK;
+  const tm=performance.now()/1000,wv=.6+st.v/70+d*.9;ctx.fillStyle=INK;
   for(let j=0;j<8;j++){const bx=-3-j*.9,by=-75+j*2.4,len=50+((j*37)%11)*2.6,pts=[];
     for(let i=0;i<=14;i++){const t=i/14;pts.push([bx-t*len*(.75+st.v/400),by+t*len*(.62-st.v/500)+Math.sin(tm*3.2*wv-t*5.5+j*.9)*t*5*wv]);}
     stripPath(pts,7.5-j*.4,1.4,14);ctx.fill();}
   ctx.lineWidth=2;ctx.beginPath();ctx.arc(2,-70,10.5,0,7);ctx.fillStyle=BG;ctx.fill();ctx.stroke();
   ctx.fillStyle=INK;ctx.beginPath();ctx.arc(7.5,-71,1.3,0,7);ctx.fill();
-  ctx.save();ctx.translate(2,-79);ctx.rotate(-.07+Math.sin(tm*3*wv)*.015);
+  ctx.save();ctx.translate(2,-79-d*Math.max(0,Math.sin(bt*2-.6))*3);ctx.rotate(-.07+Math.sin(tm*3*wv)*.015+d*Math.sin(bt)*.06);
   ctx.beginPath();ctx.moveTo(-15,-1);ctx.bezierCurveTo(-17,-20,-14,-38,-10,-44);ctx.quadraticCurveTo(1,-49,13,-44);ctx.bezierCurveTo(17,-36,18,-18,16,-1);ctx.closePath();
   ctx.fillStyle=INK;ctx.fill();ctx.stroke();ctx.fillStyle=BG;ctx.fillRect(-15.5,-10,32,2.2);
   ctx.beginPath();ctx.ellipse(1,0,37,5.5,0,0,7);ctx.fillStyle=INK;ctx.fill();ctx.stroke();

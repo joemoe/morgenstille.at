@@ -1,9 +1,3 @@
-# Color palette
+# morgenstille.at
 
-#B1740F
-#FFD07B
-#fdb833
-#296EB4
-#1789FC
-
-https://coolors.co/b1740f-ffd07b-fdb833-296eb4-1789fc
+Ein Wanderer mit großem Hut geht durch ein Netz aus Wegen. Die ganze Seite steckt in `index.html` und wird über GitHub Pages aus `master` ausgeliefert.
